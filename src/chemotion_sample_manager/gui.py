@@ -1467,7 +1467,9 @@ class SampleManager(tk.Tk):
             return []
         visible_keys = set(self.visible_column_keys()) - {"structure"}
         # Date searches keep using absolute timestamps when the display changes.
-        return [row for row in rows if any(
+        return [row for row in rows if ("molecule" in visible_keys and any(
+            pattern.search(name) for name in row.get("alternative_molecule_names", ())
+        )) or any(
             pattern.search(str(displayed_row_value(row, key) if key in {"last_modified", "created"} else value))
             for key, value in zip(self.keys, self.row_values(row)) if key in visible_keys
         )]

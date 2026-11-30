@@ -1,4 +1,4 @@
-"""Regex filtering uses the text shown in visible inventory columns."""
+"""Regex filtering searches visible inventory columns and their searchable names."""
 from threading import Event
 from types import SimpleNamespace
 
@@ -6,6 +6,7 @@ import pytest
 
 from chemotion_sample_manager.gui import SampleManager
 from chemotion_sample_manager import settings
+from chemotion_sample_manager.samples import inventory_row
 
 
 @pytest.mark.parametrize("pattern, columns, location, expected", [
@@ -31,6 +32,34 @@ def test_regex_filter(pattern, columns, location, expected):
         row_values=lambda row: (row["sample"], row["vendor"]),
     )
     assert [row["id"] for row in SampleManager.filtered_rows(view)] == expected
+
+
+@pytest.mark.parametrize("pattern, columns, matches", [
+    ("^ETHYL ALCOHOL$", ("molecule",), True),
+    ("^grain alcohol$", ("molecule",), True),
+    ("^ethanol$", ("molecule",), True),
+    ("^ethyl alcohol$", ("sample",), False),
+])
+def test_regex_filter_uses_molecule_names_from_sample_details(pattern, columns, matches):
+    row = inventory_row({
+        "id": 1, "name": "Solvent",
+        "molecule_name_hash": {"label": "Ethanol", "value": 2},
+        "molecule": {
+            "names": ["Grain alcohol"],
+            "molecule_names": [{"id": 2, "name": "Ethanol"}, {"id": 3, "name": "Ethyl alcohol"}],
+        },
+    })
+    view = SimpleNamespace(
+        rows=[row],
+        location_filter=SimpleNamespace(get=lambda: "All locations"),
+        location_filter_retained_row_ids=set(),
+        text_filter=SimpleNamespace(get=lambda: pattern),
+        keys=("sample", "molecule"),
+        visible_column_keys=lambda: columns,
+        row_values=lambda row: (row["sample"], row["molecule"]),
+    )
+    assert row["molecule"] == "Ethanol"
+    assert SampleManager.filtered_rows(view) == ([row] if matches else [])
 
 
 @pytest.mark.parametrize("pattern, location", [("^eth.*ol$", "Shelf B"), ("", "All locations")])

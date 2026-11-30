@@ -279,6 +279,10 @@ def editable_collection_id(sample):
 
 def inventory_row(sample, vendor=None, collection_id=None, synchronized=False):
     molecule = as_dict(sample.get("molecule")); names = molecule.get("names") or []
+    saved_names = [as_dict(entry).get("name") for entry in molecule.get("molecule_names") or []]
+    alternative_names = tuple(dict.fromkeys(
+        name for name in [*names, *saved_names] if isinstance(name, str) and name.strip()
+    ))
     sample_svg = sample.get("sample_svg_file")
     if sample_svg and sample_svg != "***":
         structure = structure_image_request_path(sample_svg, "samples")
@@ -303,7 +307,8 @@ def inventory_row(sample, vendor=None, collection_id=None, synchronized=False):
     container = as_dict(sample.get("container"))
     collection_id = collection_id or editable_collection_id(sample)
     return {"id": sample.get("id"), "container": sample.get("container"), "collection_id": collection_id, "synchronized": synchronized, "label": shown(sample.get("short_label")),
-            "molecule": name, "sample_type": sample.get("sample_type"),
+            "molecule": name, "alternative_molecule_names": alternative_names,
+            "sample_type": sample.get("sample_type"),
             "density": shown(sample.get("density")), "sample": shown(sample.get("name")),
             "molecule_id": molecule.get("id"), "molecule_name_id": molecule_name.get("value"),
             "structure": structure,
