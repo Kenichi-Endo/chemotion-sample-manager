@@ -1422,9 +1422,12 @@ class SampleManager(tk.Tk):
         selected_ids = set(self.tree.selection()) & visible_ids
         self.tree.selection_set(tuple(selected_ids))
         self.selected_row_ids = selected_ids
-        self.render_rows(); count = len(self.filtered_rows())
+        self.render_rows()
         if self.column_visibility["structure"].get() and not self.inventory_loading:
             self.load_structure_images(self.filtered_rows())
+        if getattr(self, "sample_edit_saving", False):
+            return
+        count = len(self.filtered_rows())
         cancelled = getattr(self, "inventory_cancel_event", None)
         suffix = " (aborted)" if cancelled is not None and cancelled.is_set() else ""
         self.status.configure(text=inventory_status_text(count, getattr(self, "loaded_collections", [])) + suffix, fg=self.colors["muted"])
@@ -1449,6 +1452,8 @@ class SampleManager(tk.Tk):
     def filter_by_text(self, *_args):
         self.update_filter_placeholder()
         self.filter_by_location()
+        if getattr(self, "sample_edit_saving", False):
+            return
         try:
             re.compile(self.text_filter.get())
         except re.error as error:

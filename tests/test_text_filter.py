@@ -133,3 +133,37 @@ def test_edit_refresh_keeps_filter_membership_until_filter_changes():
     view.render_rows = lambda: None
     SampleManager.filter_by_location(view)
     assert view.filtered_rows() == [rows[1]]
+
+
+@pytest.mark.parametrize("pattern, filter_status", [
+    ("Ethanol", "1 sample"),
+    ("[", "Invalid regex:"),
+])
+def test_filter_updates_rows_without_overwriting_sample_edit_progress(pattern, filter_status):
+    rows = [{"id": 1, "sample": "Ethanol"}, {"id": 2, "sample": "Acetone"}]
+    displayed = []
+    status = SimpleNamespace(text="Updating amount: 1 of 2…")
+    view = SimpleNamespace(
+        rows=rows, sample_edit_saving=True, inventory_loading=False,
+        location_filter=SimpleNamespace(get=lambda: "All locations"),
+        location_filter_retained_row_ids=set(),
+        text_filter=SimpleNamespace(get=lambda: pattern),
+        keys=("sample",), visible_column_keys=lambda: ("sample",),
+        row_values=lambda row: (row["sample"],),
+        column_visibility={"structure": SimpleNamespace(get=lambda: False)},
+        tree=SimpleNamespace(selection=lambda: (), selection_set=lambda ids: None),
+        status=SimpleNamespace(configure=lambda text, fg: setattr(status, "text", text)),
+        colors={"muted": "gray"}, update_filter_placeholder=lambda: None,
+    )
+    view.filtered_rows = lambda: SampleManager.filtered_rows(view)
+    view.render_rows = lambda: displayed.extend(row["id"] for row in view.filtered_rows())
+    view.filter_by_location = lambda: SampleManager.filter_by_location(view)
+
+    SampleManager.filter_by_text(view)
+
+    assert displayed == ([1] if pattern == "Ethanol" else [])
+    assert status.text == "Updating amount: 1 of 2…"
+
+    view.sample_edit_saving = False
+    SampleManager.filter_by_text(view)
+    assert status.text.startswith(filter_status)
